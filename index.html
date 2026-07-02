@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>FGS Dashboard</title>
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:Arial,sans-serif;
+}
+
+body{
+background:#f2f8fc;
+padding:15px;
+}
+
+.header{
+background:linear-gradient(135deg,#0077cc,#00aaff);
+color:white;
+padding:20px;
+border-radius:15px;
+text-align:center;
+margin-bottom:20px;
+}
+
+.header h1{
+font-size:28px;
+}
+
+.summary{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+gap:15px;
+margin-bottom:20px;
+}
+
+.card{
+background:white;
+padding:20px;
+border-radius:15px;
+box-shadow:0 2px 10px rgba(0,0,0,0.1);
+text-align:center;
+}
+
+.card h2{
+font-size:34px;
+margin-top:10px;
+color:#0077cc;
+}
+
+.controls{
+display:flex;
+flex-wrap:wrap;
+gap:10px;
+margin-bottom:15px;
+}
+
+input,select{
+padding:10px;
+border:1px solid #ccc;
+border-radius:8px;
+}
+
+button{
+padding:10px 15px;
+background:#0077cc;
+color:white;
+border:none;
+border-radius:8px;
+cursor:pointer;
+}
+
+button:hover{
+background:#005fa3;
+}
+
+table{
+width:100%;
+background:white;
+border-collapse:collapse;
+border-radius:12px;
+overflow:hidden;
+box-shadow:0 2px 10px rgba(0,0,0,0.1);
+}
+
+th{
+background:#0077cc;
+color:white;
+padding:12px;
+}
+
+td{
+padding:10px;
+text-align:center;
+border-bottom:1px solid #ddd;
+}
+
+.available{
+color:green;
+font-weight:bold;
+}
+
+.low{
+color:red;
+font-weight:bold;
+}
+
+.reorder{
+color:orange;
+font-weight:bold;
+}
+
+.footer{
+margin-top:15px;
+text-align:center;
+color:#555;
+}
+
+@media(max-width:768px){
+
+table{
+font-size:12px;
+}
+
+.header h1{
+font-size:20px;
+}
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="header">
+
+<div class="logo-container">
+
+<img
+src="https://drive.google.com/uc?export=view&id=https://drive.google.com/file/d/1IWzIaRC79uw48J6CJ6gcoQ3qs4UxBIhq/view?usp=drive_link"
+class="logo"
+alt="VIMUL Logo">
+
+</div>
+
+<h1>FGS PRODUCT STOCK DASHBOARD</h1>
+
+<div class="company-name">
+VIJAYAPURA & BAGALKOT DISTRICT MILK UNION
+</div>
+
+<div class="subtitle">
+Real Time Inventory Monitoring System
+</div>
+
+</div>
+
+<div class="summary">
+
+<div class="card">
+<h3>Total Products</h3>
+<h2 id="totalProducts">0</h2>
+</div>
+
+<div class="card">
+<h3>Total Stock</h3>
+<h2 id="totalStock">0</h2>
+</div>
+
+<div class="card">
+<h3>Low Stock Items</h3>
+<h2 id="lowStock">0</h2>
+</div>
+
+</div>
+
+<div class="controls">
+
+<input type="text"
+id="search"
+placeholder="Search Product">
+
+<select id="categoryFilter">
+<option value="">All Categories</option>
+</select>
+
+<button onclick="exportTable()">
+Export Excel
+</button>
+
+<button onclick="loadDashboard()">
+Refresh
+</button>
+
+</div>
+
+<table id="stockTable">
+
+<thead>
+
+<tr>
+<th>Product ID</th>
+<th>Product Name</th>
+<th>Category</th>
+<th>Dispatch </th>
+<th>Available Stock</th>
+<th>Reorder Level</th>
+<th>Status</th>
+</tr>
+
+</thead>
+
+<tbody>
+
+</tbody>
+
+</table>
+
+<div class="footer">
+
+Last Updated:
+<span id="updateTime"></span>
+
+</div>
+
+<script>
+
+let allProducts=[];
+
+function loadDashboard(){
+
+google.script.run
+.withSuccessHandler(function(data){
+
+allProducts=data.products;
+
+document.getElementById('totalProducts')
+.innerHTML=data.totalProducts;
+
+document.getElementById('totalStock')
+.innerHTML=data.totalStock;
+
+document.getElementById('lowStock')
+.innerHTML=data.lowStock;
+
+populateCategory();
+
+renderTable(allProducts);
+
+document.getElementById('updateTime')
+.innerHTML=new Date()
+.toLocaleString();
+
+})
+.getDashboardData();
+
+}
+
+function populateCategory(){
+
+let categories=
+[...new Set(allProducts.map(x=>x.category))];
+
+let html=
+'<option value="">All Categories</option>';
+
+categories.forEach(c=>{
+
+html +=
+'<option value="'+c+'">'+c+'</option>';
+
+});
+
+document.getElementById('categoryFilter')
+.innerHTML=html;
+
+}
+
+function renderTable(products){
+
+let tbody=
+document.querySelector("#stockTable tbody");
+
+let html="";
+
+products.forEach(p=>{
+
+let cls="available";
+
+if(p.status=="LOW STOCK")
+cls="low";
+
+if(p.status=="REORDER SOON")
+cls="reorder";
+
+html += `
+<tr>
+<td>${p.productId}</td>
+<td>${p.product}</td>
+<td>${p.category}</td>
+<td>${p.stock}</td>
+<td>${p.reorder}</td>
+<td class="${cls}">
+${p.status}
+</td>
+</tr>
+`;
+
+});
+
+tbody.innerHTML=html;
+
+}
+
+document
+.getElementById("search")
+.addEventListener("keyup",filterData);
+
+document
+.getElementById("categoryFilter")
+.addEventListener("change",filterData);
+
+function filterData(){
+
+let search=
+document.getElementById("search")
+.value.toLowerCase();
+
+let category=
+document.getElementById("categoryFilter")
+.value;
+
+let filtered=
+allProducts.filter(function(p){
+
+let matchSearch=
+p.product.toLowerCase()
+.includes(search);
+
+let matchCategory=
+category=="" ||
+p.category==category;
+
+return matchSearch &&
+matchCategory;
+
+});
+
+renderTable(filtered);
+
+}
+
+function exportTable(){
+
+let table=
+document.getElementById("stockTable");
+
+let html=
+table.outerHTML;
+
+let url=
+'data:application/vnd.ms-excel,'+
+encodeURIComponent(html);
+
+let link=
+document.createElement('a');
+
+link.href=url;
+
+link.download=
+'FGS_Stock_Report.xls';
+
+link.click();
+
+}
+
+setInterval(function(){
+
+loadDashboard();
+
+},60000);
+
+loadDashboard();
+
+</script>
+
+</body>
+
+</html>
